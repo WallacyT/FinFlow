@@ -891,18 +891,20 @@ if (!token) {
 //funçaõ para carregar o bando de dados
 async function loadExpenses() {
   try {
-    const res = await fetch(`${API}/summary?month=2025-04`, {
+    const now = new Date();
+    const month = now.toISOString().slice(0, 7);
+
+    const res = await fetch(`${API}/summary?month=${month}`, {
       headers: {
-        'Authorization': 'Bearer ' + token
+        'Authorization': 'Bearer ' + token,
+        'Cache-Control': 'no-cache'
       }
     });
 
     const data = await res.json();
 
-    // limpa estado atual
     state.expenses = [];
 
-    // preenche com dados do backend
     data.expenses.forEach(e => {
       state.expenses.push({
         desc: e.description,
@@ -918,6 +920,7 @@ async function loadExpenses() {
     console.error(err);
   }
 }
+
 loadExpenses();
 
 
