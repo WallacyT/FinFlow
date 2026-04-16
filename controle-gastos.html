@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinFlow — Controle Financeiro</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0e0f13;
+    --surface: #16181f;
+    --surface2: #1e2029;
+    --border: rgba(255,255,255,0.07);
+    --text: #e8e9f0;
+    --muted: #6b6f80;
+    --accent: #c8f564;
+    --accent2: #5b8dee;
+    --danger: #f56464;
+    --warn: #f5b164;
+    --sidebar-w: 280px;
+    --radius: 16px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    overflow-x: hidden;
+  }
+
+  /* ─── SIDEBAR ─────────────────────────────── */
+  .sidebar {
+    width: var(--sidebar-w);
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 100;
+    transition: transform .3s ease;
+  }
+
+  .sidebar-logo {
+    padding: 28px 24px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-logo h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.6rem;
+    letter-spacing: -0.5px;
+    color: var(--accent);
+  }
+  .sidebar-logo span { color: var(--text); }
+
+  /* Profile Selector */
+  .profile-section {
+    padding: 20px 16px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .profile-label {
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    padding-left: 4px;
+  }
+  .profile-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .profile-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all .2s;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.875rem;
+    width: 100%;
+    text-align: left;
+  }
+  .profile-card:hover { background: var(--surface2); color: var(--text); }
+  .profile-card.active {
+    background: rgba(200, 245, 100, 0.08);
+    border-color: rgba(200, 245, 100, 0.3);
+    color: var(--accent);
+  }
+  .profile-icon {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: grid; place-items: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+  .profile-card.active .profile-icon { background: rgba(200,245,100,0.15); }
+  .profile-card:not(.active) .profile-icon { background: var(--surface2); }
+  .profile-info { display: flex; flex-direction: column; }
+  .profile-name { font-weight: 600; font-size: 0.875rem; }
+  .profile-desc { font-size: 0.7rem; color: var(--muted); margin-top: 1px; }
+  .profile-card.active .profile-desc { color: rgba(200,245,100,0.6); }
+
+  /* History */
+  .history-section {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+  }
+  .history-section::-webkit-scrollbar { width: 4px; }
+  .history-section::-webkit-scrollbar-track { background: transparent; }
+  .history-section::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .history-label {
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+    padding-left: 4px;
+  }
+  .history-list { display: flex; flex-direction: column; gap: 6px; }
+  .history-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: border-color .2s;
+  }
+  .history-item:hover { border-color: rgba(255,255,255,0.15); }
+  .history-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .history-item-info { flex: 1; min-width: 0; }
+  .history-item-name {
+    font-size: 0.8rem;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .history-item-date { font-size: 0.7rem; color: var(--muted); margin-top: 1px; }
+  .history-item-val {
+    font-size: 0.8rem;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .val-out { color: var(--danger); }
+  .val-in { color: var(--accent); }
+
+  /* ─── MAIN ─────────────────────────────────── */
+  .main {
+    margin-left: var(--sidebar-w);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  .topbar {
+    padding: 24px 32px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 50;
+  }
+  .topbar-title { font-family: 'DM Serif Display', serif; font-size: 1.4rem; }
+  .topbar-badge {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+  .badge-economico { background: rgba(200,245,100,0.12); color: var(--accent); }
+  .badge-investidor { background: rgba(91,141,238,0.15); color: var(--accent2); }
+  .badge-gastao { background: rgba(245,100,100,0.15); color: var(--danger); }
+
+  .content { padding: 28px 32px; display: flex; flex-direction: column; gap: 28px; }
+
+  /* ─── SUMMARY CARDS ─── */
+  .summary-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .summary-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s;
+  }
+  .summary-card:hover { border-color: rgba(255,255,255,0.15); }
+  .summary-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .card-salary::before { background: var(--accent); }
+  .card-extra::before { background: var(--accent2); }
+  .card-expense::before { background: var(--danger); }
+
+  .summary-label {
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .summary-value {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.8rem;
+    letter-spacing: -0.5px;
+    line-height: 1;
+  }
+  .summary-card .icon {
+    position: absolute;
+    right: 20px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 2rem;
+    opacity: 0.15;
+  }
+  .color-green { color: var(--accent); }
+  .color-blue { color: var(--accent2); }
+  .color-red { color: var(--danger); }
+
+  /* ─── ENTRADAS / SAÍDAS ─── */
+  .flow-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .flow-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+  }
+  .flow-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .flow-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .flow-title { font-weight: 600; font-size: 1rem; }
+  .flow-total {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2rem;
+    letter-spacing: -1px;
+    margin-bottom: 4px;
+  }
+  .flow-subtitle { font-size: 0.75rem; color: var(--muted); }
+  .flow-bar {
+    height: 4px;
+    border-radius: 2px;
+    margin-top: 16px;
+    background: var(--surface2);
+    overflow: hidden;
+  }
+  .flow-bar-fill { height: 100%; border-radius: 2px; transition: width .6s ease; }
+
+  .balance-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .balance-label { font-size: 0.7rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .balance-value {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2.2rem;
+    letter-spacing: -1px;
+  }
+  .balance-status {
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .status-ok { background: rgba(200,245,100,0.12); color: var(--accent); }
+  .status-warn { background: rgba(245,177,100,0.12); color: var(--warn); }
+  .status-bad { background: rgba(245,100,100,0.12); color: var(--danger); }
+
+  /* ─── CHARTS ─── */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+  }
+  .chart-title { font-weight: 600; font-size: 0.95rem; margin-bottom: 18px; }
+  .chart-wrap { position: relative; height: 220px; }
+
+  /* ─── FORMS ─── */
+  .forms-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  .form-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .form-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .form-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    display: grid; place-items: center;
+    font-size: 1rem;
+  }
+  .form-title { font-weight: 600; font-size: 0.95rem; }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 0.75rem; color: var(--muted); font-weight: 500; letter-spacing: .5px; }
+  .field input, .field select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.875rem;
+    outline: none;
+    transition: border-color .2s;
+    width: 100%;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .field select option { background: var(--surface2); }
+
+  .btn {
+    padding: 11px 20px;
+    border-radius: 10px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all .2s;
+    width: 100%;
+  }
+  .btn-accent { background: var(--accent); color: #0e0f13; }
+  .btn-accent:hover { background: #d6ff6e; transform: translateY(-1px); }
+  .btn-blue { background: var(--accent2); color: #fff; }
+  .btn-blue:hover { background: #6e9ef5; transform: translateY(-1px); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover { background: #f57a7a; transform: translateY(-1px); }
+
+  /* section heading */
+  .section-heading {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.1rem;
+    color: var(--muted);
+    letter-spacing: -0.3px;
+  }
+  .section-heading strong { color: var(--text); }
+
+  /* tip badge */
+  .tip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 900px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .main { margin-left: 0; }
+    .summary-row, .forms-row { grid-template-columns: 1fr 1fr; }
+    .charts-row { grid-template-columns: 1fr; }
+    .flow-row { grid-template-columns: 1fr; }
+    .content { padding: 20px 16px; }
+    .topbar { padding: 16px; }
+  }
+  @media (max-width: 580px) {
+    .summary-row, .forms-row { grid-template-columns: 1fr; }
+  }
+
+  /* animations */
+  @keyframes fadeUp {
+    from { opacity:0; transform: translateY(16px); }
+    to   { opacity:1; transform: translateY(0); }
+  }
+  .fade-up { animation: fadeUp .4s ease both; }
+  .delay-1 { animation-delay: .06s; }
+  .delay-2 { animation-delay: .12s; }
+  .delay-3 { animation-delay: .18s; }
+  .delay-4 { animation-delay: .24s; }
+  .delay-5 { animation-delay: .30s; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <h1>Fin<span>Flow</span></h1>
+    <p style="font-size:.75rem;color:var(--muted);margin-top:4px">Controle financeiro pessoal</p>
+  </div>
+
+  <!-- Perfis -->
+  <div class="profile-section">
+    <div class="profile-label">Perfil financeiro</div>
+    <div class="profile-cards">
+      <button class="profile-card active" onclick="setProfile('economico', this)">
+        <div class="profile-icon">🌱</div>
+        <div class="profile-info">
+          <span class="profile-name">Econômico</span>
+          <span class="profile-desc">Foco em poupar</span>
+        </div>
+      </button>
+      <button class="profile-card" onclick="setProfile('investidor', this)">
+        <div class="profile-icon">📈</div>
+        <div class="profile-info">
+          <span class="profile-name">Investidor</span>
+          <span class="profile-desc">Foco em crescer</span>
+        </div>
+      </button>
+      <button class="profile-card" onclick="setProfile('gastao', this)">
+        <div class="profile-icon">🛍️</div>
+        <div class="profile-info">
+          <span class="profile-name">Gastão</span>
+          <span class="profile-desc">Gasta bastante</span>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Histórico -->
+  <div class="history-section">
+    <div class="history-label">Histórico recente</div>
+    <div class="history-list" id="historyList">
+      <div style="color:var(--muted);font-size:.8rem;padding:8px 4px">Nenhum lançamento ainda.</div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══════════════ MAIN ═══════════════ -->
+<main class="main">
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button onclick="document.getElementById('sidebar').classList.toggle('open')"
+              style="display:none;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:8px;cursor:pointer;font-size:1.1rem"
+              id="menuBtn">☰</button>
+      <span class="topbar-title">Visão Geral</span>
+    </div>
+    <span class="topbar-badge badge-economico" id="profileBadge">🌱 Econômico</span>
+  </div>
+
+  <div class="content">
+
+    <!-- ── CARDS RESUMO ── -->
+    <div class="summary-row fade-up">
+      <div class="summary-card card-salary">
+        <div class="summary-label">Salário</div>
+        <div class="summary-value color-green" id="dispSalary">R$ 0,00</div>
+        <div class="icon">💼</div>
+      </div>
+      <div class="summary-card card-extra">
+        <div class="summary-label">Renda Extra</div>
+        <div class="summary-value color-blue" id="dispExtra">R$ 0,00</div>
+        <div class="icon">⚡</div>
+      </div>
+      <div class="summary-card card-expense">
+        <div class="summary-label">Total de Gastos</div>
+        <div class="summary-value color-red" id="dispExpense">R$ 0,00</div>
+        <div class="icon">💸</div>
+      </div>
+    </div>
+
+    <!-- ── ENTRADAS / SAÍDAS / SALDO ── -->
+    <div>
+      <div class="section-heading fade-up delay-1"><strong>Entradas &amp; Saídas</strong></div>
+
+      <div style="height:14px"></div>
+
+      <div class="flow-row fade-up delay-2">
+        <div class="flow-card">
+          <div class="flow-header">
+            <div class="flow-dot" style="background:var(--accent)"></div>
+            <span class="flow-title">Entradas</span>
+          </div>
+          <div class="flow-total color-green" id="flowIn">R$ 0,00</div>
+          <div class="flow-subtitle">Salário + Renda Extra</div>
+          <div class="flow-bar"><div class="flow-bar-fill" id="barIn" style="width:0%;background:var(--accent)"></div></div>
+        </div>
+        <div class="flow-card">
+          <div class="flow-header">
+            <div class="flow-dot" style="background:var(--danger)"></div>
+            <span class="flow-title">Saídas</span>
+          </div>
+          <div class="flow-total color-red" id="flowOut">R$ 0,00</div>
+          <div class="flow-subtitle">Total de gastos cadastrados</div>
+          <div class="flow-bar"><div class="flow-bar-fill" id="barOut" style="width:0%;background:var(--danger)"></div></div>
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="balance-card fade-up delay-3">
+        <div>
+          <div class="balance-label">Saldo disponível</div>
+          <div class="balance-value" id="balanceValue">R$ 0,00</div>
+        </div>
+        <span class="balance-status status-ok" id="balanceStatus">— Aguardando dados</span>
+      </div>
+    </div>
+
+    <!-- ── GRÁFICOS ── -->
+    <div>
+      <div class="section-heading fade-up delay-3"><strong>Análise visual</strong></div>
+      <div style="height:14px"></div>
+      <div class="charts-row fade-up delay-4">
+        <div class="chart-card">
+          <div class="chart-title">Distribuição dos gastos</div>
+          <div class="chart-wrap"><canvas id="chartPie"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Entradas vs Saídas</div>
+          <div class="chart-wrap"><canvas id="chartBar"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── FORMULÁRIOS ── -->
+    <div>
+      <div class="section-heading fade-up delay-4"><strong>Cadastrar lançamentos</strong></div>
+      <div style="height:14px"></div>
+      <div class="forms-row fade-up delay-5">
+
+        <!-- Salário -->
+        <div class="form-card">
+          <div class="form-header">
+            <div class="form-icon" style="background:rgba(200,245,100,0.12)">💼</div>
+            <div class="form-title">Salário</div>
+          </div>
+          <div class="field">
+            <label>VALOR MENSAL</label>
+            <input type="number" id="salaryInput" placeholder="R$ 0,00" min="0" step="0.01">
+          </div>
+          <div class="field">
+            <label>MÊS DE REFERÊNCIA</label>
+            <input type="month" id="salaryMonth">
+          </div>
+          <button class="btn btn-accent" onclick="saveSalary()">Salvar salário</button>
+        </div>
+
+        <!-- Renda extra -->
+        <div class="form-card">
+          <div class="form-header">
+            <div class="form-icon" style="background:rgba(91,141,238,0.15)">⚡</div>
+            <div class="form-title">Renda Extra</div>
+          </div>
+          <div class="field">
+            <label>DESCRIÇÃO</label>
+            <input type="text" id="extraDesc" placeholder="Ex: Freelance, venda...">
+          </div>
+          <div class="field">
+            <label>VALOR</label>
+            <input type="number" id="extraValue" placeholder="R$ 0,00" min="0" step="0.01">
+          </div>
+          <div class="field">
+            <label>DATA</label>
+            <input type="date" id="extraDate">
+          </div>
+          <button class="btn btn-blue" onclick="saveExtra()">Adicionar renda</button>
+        </div>
+
+        <!-- Gasto -->
+        <div class="form-card">
+          <div class="form-header">
+            <div class="form-icon" style="background:rgba(245,100,100,0.12)">💸</div>
+            <div class="form-title">Cadastrar Gasto</div>
+          </div>
+          <div class="field">
+            <label>DESCRIÇÃO</label>
+            <input type="text" id="expenseDesc" placeholder="Ex: Aluguel, mercado...">
+          </div>
+          <div class="field">
+            <label>CATEGORIA</label>
+            <select id="expenseCat">
+              <option value="Moradia">🏠 Moradia</option>
+              <option value="Alimentação">🍔 Alimentação</option>
+              <option value="Transporte">🚗 Transporte</option>
+              <option value="Saúde">❤️ Saúde</option>
+              <option value="Lazer">🎮 Lazer</option>
+              <option value="Educação">📚 Educação</option>
+              <option value="Vestuário">👕 Vestuário</option>
+              <option value="Outros">📦 Outros</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>VALOR</label>
+            <input type="number" id="expenseValue" placeholder="R$ 0,00" min="0" step="0.01">
+          </div>
+          <div class="field">
+            <label>DATA</label>
+            <input type="date" id="expenseDate">
+          </div>
+          <button class="btn btn-danger" onclick="saveExpense()">Registrar gasto</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="height:8px"></div>
+  </div>
+</main>
+
+<script>
+  // ── STATE ──
+  let state = {
+    salary: 0,
+    extras: [],
+    expenses: [],
+    profile: 'economico'
+  };
+
+  // ── CHARTS ──
+  const pieCtx = document.getElementById('chartPie').getContext('2d');
+  const barCtx = document.getElementById('chartBar').getContext('2d');
+
+  const pieChart = new Chart(pieCtx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Moradia','Alimentação','Transporte','Saúde','Lazer','Educação','Vestuário','Outros'],
+      datasets: [{
+        data: [0,0,0,0,0,0,0,0],
+        backgroundColor: ['#5b8dee','#c8f564','#f56464','#f5b164','#a78bfa','#34d399','#fb923c','#94a3b8'],
+        borderWidth: 0,
+        hoverOffset: 6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position:'bottom', labels:{ color:'#6b6f80', boxWidth:10, font:{size:11}, padding:12 } }
+      },
+      cutout: '65%'
+    }
+  });
+
+  const barChart = new Chart(barCtx, {
+    type: 'bar',
+    data: {
+      labels: ['Salário','Renda Extra','Gastos'],
+      datasets: [{
+        data: [0,0,0],
+        backgroundColor: ['rgba(200,245,100,0.7)','rgba(91,141,238,0.7)','rgba(245,100,100,0.7)'],
+        borderRadius: 8,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend:{ display:false } },
+      scales: {
+        x: { grid:{ color:'rgba(255,255,255,0.05)' }, ticks:{ color:'#6b6f80' } },
+        y: { grid:{ color:'rgba(255,255,255,0.05)' }, ticks:{ color:'#6b6f80',
+          callback: v => 'R$'+v.toLocaleString('pt-BR') } }
+      }
+    }
+  });
+
+  // ── PROFILE ──
+  const profileConfig = {
+    economico: { label:'🌱 Econômico', badgeClass:'badge-economico' },
+    investidor: { label:'📈 Investidor', badgeClass:'badge-investidor' },
+    gastao:    { label:'🛍️ Gastão',    badgeClass:'badge-gastao'    }
+  };
+
+  function setProfile(p, el) {
+    state.profile = p;
+    document.querySelectorAll('.profile-card').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    const badge = document.getElementById('profileBadge');
+    badge.textContent = profileConfig[p].label;
+    badge.className = 'topbar-badge ' + profileConfig[p].badgeClass;
+  }
+
+  // ── SAVE ──
+  function saveSalary() {
+    const v = parseFloat(document.getElementById('salaryInput').value) || 0;
+    if (v <= 0) return shake('salaryInput');
+    state.salary = v;
+    addHistory({ type:'in', name:'Salário', value:v, date: document.getElementById('salaryMonth').value || today() });
+    render();
+    document.getElementById('salaryInput').value = '';
+  }
+
+  function saveExtra() {
+    const desc = document.getElementById('extraDesc').value.trim();
+    const val  = parseFloat(document.getElementById('extraValue').value) || 0;
+    const date = document.getElementById('extraDate').value || today();
+    if (!desc || val <= 0) return shake('extraValue');
+    state.extras.push({ desc, val, date });
+    addHistory({ type:'in', name:desc, value:val, date });
+    render();
+    document.getElementById('extraDesc').value = '';
+    document.getElementById('extraValue').value = '';
+  }
+
+  function saveExpense() {
+    const desc = document.getElementById('expenseDesc').value.trim();
+    const cat  = document.getElementById('expenseCat').value;
+    const val  = parseFloat(document.getElementById('expenseValue').value) || 0;
+    const date = document.getElementById('expenseDate').value || today();
+    if (!desc || val <= 0) return shake('expenseValue');
+    state.expenses.push({ desc, cat, val, date });
+    addHistory({ type:'out', name:desc+' ('+cat+')', value:val, date });
+    render();
+    document.getElementById('expenseDesc').value = '';
+    document.getElementById('expenseValue').value = '';
+  }
+
+  // ── RENDER ──
+  function fmt(v) { return 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+
+  function render() {
+    const totalExtra   = state.extras.reduce((a,e)=>a+e.val,0);
+    const totalIn      = state.salary + totalExtra;
+    const totalOut     = state.expenses.reduce((a,e)=>a+e.val,0);
+    const balance      = totalIn - totalOut;
+
+    document.getElementById('dispSalary').textContent  = fmt(state.salary);
+    document.getElementById('dispExtra').textContent   = fmt(totalExtra);
+    document.getElementById('dispExpense').textContent = fmt(totalOut);
+    document.getElementById('flowIn').textContent      = fmt(totalIn);
+    document.getElementById('flowOut').textContent     = fmt(totalOut);
+    document.getElementById('balanceValue').textContent= fmt(balance);
+    document.getElementById('balanceValue').style.color= balance >= 0 ? 'var(--accent)' : 'var(--danger)';
+
+    // bars
+    const max = Math.max(totalIn, totalOut, 1);
+    document.getElementById('barIn').style.width  = (totalIn/max*100)+'%';
+    document.getElementById('barOut').style.width = (totalOut/max*100)+'%';
+
+    // balance badge
+    const bs = document.getElementById('balanceStatus');
+    const pct = totalIn > 0 ? (totalOut/totalIn*100) : 0;
+    if (totalIn === 0) { bs.className='balance-status status-ok'; bs.textContent='— Aguardando dados'; }
+    else if (pct < 70)  { bs.className='balance-status status-ok';   bs.textContent='✓ Dentro do orçamento'; }
+    else if (pct < 100) { bs.className='balance-status status-warn';  bs.textContent='⚠ Atenção aos gastos'; }
+    else                { bs.className='balance-status status-bad';   bs.textContent='✕ Saldo negativo!'; }
+
+    // pie chart
+    const cats = ['Moradia','Alimentação','Transporte','Saúde','Lazer','Educação','Vestuário','Outros'];
+    const catTotals = cats.map(c => state.expenses.filter(e=>e.cat===c).reduce((a,e)=>a+e.val,0));
+    pieChart.data.datasets[0].data = catTotals;
+    pieChart.update();
+
+    // bar chart
+    barChart.data.datasets[0].data = [state.salary, totalExtra, totalOut];
+    barChart.update();
+  }
+
+  // ── HISTORY ──
+  const historyItems = [];
+  function addHistory(item) {
+    historyItems.unshift(item);
+    const list = document.getElementById('historyList');
+    list.innerHTML = '';
+    historyItems.slice(0,20).forEach(h => {
+      const el = document.createElement('div');
+      el.className = 'history-item';
+      el.innerHTML = `
+        <div class="history-dot" style="background:${h.type==='in'?'var(--accent)':'var(--danger)'}"></div>
+        <div class="history-item-info">
+          <div class="history-item-name">${h.name}</div>
+          <div class="history-item-date">${formatDate(h.date)}</div>
+        </div>
+        <div class="history-item-val ${h.type==='in'?'val-in':'val-out'}">${h.type==='out'?'-':'+'} ${fmt(h.value)}</div>
+      `;
+      list.appendChild(el);
+    });
+  }
+
+  function formatDate(d) {
+    if (!d) return '—';
+    if (d.length === 7) return d.slice(5,7)+'/'+d.slice(0,4);
+    const [y,m,day] = d.split('-');
+    return `${day}/${m}/${y}`;
+  }
+
+  function today() { return new Date().toISOString().slice(0,10); }
+
+  function shake(id) {
+    const el = document.getElementById(id);
+    el.style.borderColor = 'var(--danger)';
+    el.animate([{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}],
+               {duration:200, iterations:3});
+    setTimeout(()=>el.style.borderColor='',1000);
+  }
+
+  // ── INIT ──
+  document.getElementById('expenseDate').value = today();
+  document.getElementById('extraDate').value   = today();
+  document.getElementById('salaryMonth').value = today().slice(0,7);
+
+  // mobile menu button visibility
+  if (window.innerWidth <= 900) document.getElementById('menuBtn').style.display='block';
+  window.addEventListener('resize', () => {
+    document.getElementById('menuBtn').style.display = window.innerWidth<=900?'block':'none';
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "finflow",
+  "version": "1.0.0",
+  "description": "``` finflow/ ├── server.js           ← Servidor Node.js ├── login.html          ← Página de login ├── controle-gastos.html← Dashboard principal ├── finflow.db          ← Banco SQLite (criado automaticamente) └── package.json        ← (gerado pelo npm init) ```",
+  "main": "server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^12.9.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3"
+  }
+}
