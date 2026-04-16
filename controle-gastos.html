@@ -656,6 +656,19 @@
 </main>
 
 <script>
+
+const API = 'https://finflow-pu75.onrender.com';
+
+const token = localStorage.getItem('token');
+
+if (!token) {
+  window.location.href = 'login.html';
+}
+
+
+
+
+
   // ── STATE ──
   let state = {
     salary: 0,
@@ -747,19 +760,45 @@
     document.getElementById('extraDesc').value = '';
     document.getElementById('extraValue').value = '';
   }
+//função alterada 
+  async function saveExpense() {
+  const desc = document.getElementById('expenseDesc').value.trim();
+  const cat  = document.getElementById('expenseCat').value;
+  const val  = parseFloat(document.getElementById('expenseValue').value) || 0;
+  const date = document.getElementById('expenseDate').value || today();
 
-  function saveExpense() {
-    const desc = document.getElementById('expenseDesc').value.trim();
-    const cat  = document.getElementById('expenseCat').value;
-    const val  = parseFloat(document.getElementById('expenseValue').value) || 0;
-    const date = document.getElementById('expenseDate').value || today();
-    if (!desc || val <= 0) return shake('expenseValue');
+  if (!desc || val <= 0) return shake('expenseValue');
+
+  try {
+    const res = await fetch(`${API}/expenses`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + token
+      },
+      body: JSON.stringify({
+        description: desc,
+        category: cat,
+        value: val,
+        date: date
+      })
+    });
+
+    if (!res.ok) throw new Error('Erro ao salvar no servidor');
+
+    // 👉 mantém visual funcionando (temporário)
     state.expenses.push({ desc, cat, val, date });
     addHistory({ type:'out', name:desc+' ('+cat+')', value:val, date });
     render();
+
+    // limpa campos
     document.getElementById('expenseDesc').value = '';
     document.getElementById('expenseValue').value = '';
+
+  } catch (err) {
+    alert(err.message);
   }
+}
 
   // ── RENDER ──
   function fmt(v) { return 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}); }
@@ -850,6 +889,26 @@
   window.addEventListener('resize', () => {
     document.getElementById('menuBtn').style.display = window.innerWidth<=900?'block':'none';
   });
+
+//funçaõ para carregar o bando de dados
+async function loadExpenses() {
+  try {
+    const res = await fetch(`${API}/summary?month=2025-04`, {
+      headers: {
+        'Authorization': 'Bearer ' + token
+      }
+    });
+
+    const data = await res.json();
+
+    console.log(data); // depois você joga isso na tela
+  } catch (err) {
+    console.error(err);
+  }
+}
+loadExpenses();
+
+
 </script>
 </body>
 </html>
