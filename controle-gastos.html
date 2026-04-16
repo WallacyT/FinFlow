@@ -787,9 +787,7 @@ if (!token) {
     if (!res.ok) throw new Error('Erro ao salvar no servidor');
 
     // 👉 mantém visual funcionando (temporário)
-    state.expenses.push({ desc, cat, val, date });
-    addHistory({ type:'out', name:desc+' ('+cat+')', value:val, date });
-    render();
+   await loadExpenses();
 
     // limpa campos
     document.getElementById('expenseDesc').value = '';
