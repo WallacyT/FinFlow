@@ -901,7 +901,21 @@ async function loadExpenses() {
 
     const data = await res.json();
 
-    console.log(data); // depois você joga isso na tela
+    // limpa estado atual
+    state.expenses = [];
+
+    // preenche com dados do backend
+    data.expenses.forEach(e => {
+      state.expenses.push({
+        desc: e.description,
+        cat: e.category,
+        val: e.value,
+        date: e.date
+      });
+    });
+
+    render();
+
   } catch (err) {
     console.error(err);
   }
